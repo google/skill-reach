@@ -572,10 +572,13 @@ class ClaudeCodeRuntime(CliAgentRuntime[ClaudeCodeOptions]):
     def build_command(self, query_text: str) -> list[str]:
         """Assemble command-line arguments for running a single-turn probe."""
         options = self.options
+        # `-p` is a boolean flag and the prompt is positional, so a query starting with
+        # '-' would be parsed as a CLI option. A leading space keeps it a prompt.
+        safe_query = f" {query_text}" if query_text.startswith("-") else query_text
         command = [
             options.executable,
             "-p",
-            query_text,
+            safe_query,
             "--model",
             options.model,
             "--output-format",

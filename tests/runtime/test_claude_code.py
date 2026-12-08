@@ -240,6 +240,24 @@ def test_command_pins_selection_only_execution() -> None:
     assert command[command.index("--model") + 1] == "claude-sonnet-5"
 
 
+@pytest.mark.parametrize(
+    ("raw_query", "expected_arg"),
+    [
+        (
+            "--dry-run flag for terraform: what does it do?",
+            " --dry-run flag for terraform: what does it do?",
+        ),
+        ("-v --help", " -v --help"),
+        ("--version", " --version"),
+        ("normal query", "normal query"),
+    ],
+)
+def test_command_guards_leading_dash_queries(raw_query: str, expected_arg: str) -> None:
+    """Verify build_command prefixes queries starting with '-' so the CLI treats them as text."""
+    command = ClaudeCodeRuntime().build_command(raw_query)
+    assert command[command.index("-p") + 1] == expected_arg
+
+
 def test_command_includes_effort_flag_when_configured() -> None:
     """Verify build_command appends --effort flag when effort is configured."""
     command = ClaudeCodeRuntime(
