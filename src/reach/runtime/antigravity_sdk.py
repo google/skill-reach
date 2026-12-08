@@ -28,7 +28,7 @@ import time
 from collections.abc import AsyncGenerator, Collection, Generator, Iterable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, ClassVar, Protocol, cast, override
+from typing import TYPE_CHECKING, Any, ClassVar, Protocol, override
 
 if TYPE_CHECKING:
     from collections.abc import Coroutine
@@ -132,8 +132,7 @@ def _run_sync[T](coro: Coroutine[Any, Any, T]) -> T:
         with asyncio.Runner() as runner:
             return runner.run(coro)
     with ThreadPoolExecutor(max_workers=1) as executor:
-        # pyrefly: ignore[redundant-cast]
-        return cast("T", executor.submit(asyncio.run, coro).result())
+        return executor.submit(asyncio.run, coro).result()
 
 
 def _tool_name(name: ag_types.BuiltinTools | str) -> str:
