@@ -265,3 +265,49 @@ def test_stderr_drainer_thread_safe_concurrent_reads() -> None:
     full = drainer.join(timeout=2.0)
     assert "line 0\n" in full
     assert "line 14\n" in full
+
+
+def _orphan_holding_stdout_cmd(tmp_path: Path, *, emit_hit: bool, hold_s: int = 20) -> list[str]:
+    """Return a command whose leader exits at once, leaving a SIGTERM-immune stdout holder."""
+    script = tmp_path / "orphan.sh"
+    hit = "printf 'HIT\\n'\n" if emit_hit else ""
+    script.write_text(f"trap '' TERM\nsleep 0.3\n{hit}exec sleep {hold_s}\n", encoding="utf-8")
+    return ["sh", "-c", 'sh "$1" & exit 0', "sh", str(script)]
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX process groups only")
+def test_run_subprocess_probe_early_exit_stops_descendants_after_leader_exits(
+    tmp_path: Path,
+) -> None:
+    """Verify early exit stops group members still holding stdout after the leader exited."""
+    start = time.monotonic()
+    completed, err = run_subprocess_probe(
+        _orphan_holding_stdout_cmd(tmp_path, emit_hit=True),
+        tmp_path,
+        timeout_s=10.0,
+        on_line=lambda line: "HIT" in line,
+    )
+    elapsed = time.monotonic() - start
+
+    assert err is None
+    assert completed is not None
+    assert "HIT" in completed.stdout
+    assert elapsed < 5.0
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX process groups only")
+def test_run_subprocess_probe_watchdog_stops_descendants_after_leader_exits(
+    tmp_path: Path,
+) -> None:
+    """Verify the timeout holds when a SIGTERM-immune descendant outlives the leader."""
+    start = time.monotonic()
+    completed, err = run_subprocess_probe(
+        _orphan_holding_stdout_cmd(tmp_path, emit_hit=False),
+        tmp_path,
+        timeout_s=1.0,
+    )
+    elapsed = time.monotonic() - start
+
+    assert completed is None
+    assert err == "timeout"
+    assert elapsed < 5.0

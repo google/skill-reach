@@ -49,7 +49,11 @@ class _ProcessGroupController:
         """Send a signal to the process group, falling back to the single process."""
         try:
             if hasattr(os, "killpg"):
-                os.killpg(os.getpgid(self.proc.pid), sig)
+                # The child is spawned with start_new_session=True, so its pid is also
+                # its process group id. Signal the group by that id directly: once the
+                # leader has been reaped, os.getpgid(pid) fails even though descendants
+                # still in the group may be alive and holding the stdout pipe open.
+                os.killpg(self.proc.pid, sig)
             else:
                 self.proc.send_signal(sig)
         except (ProcessLookupError, OSError):
@@ -64,6 +68,11 @@ class _ProcessGroupController:
             self.send_signal(signal.SIGKILL)
             with contextlib.suppress(OSError, subprocess.SubprocessError):
                 self.proc.wait(timeout=wait_timeout)
+        else:
+            if hasattr(os, "killpg"):
+                # The leader is gone, but descendants that ignore SIGTERM may still
+                # hold the stdout pipe open and block readers. Sweep the group.
+                self.send_signal(signal.SIGKILL)
 
     def kill(self) -> None:
         """Kill the process group immediately using SIGKILL."""
@@ -189,14 +198,10 @@ def _stream_process_output(
         controller.kill()
         return stdout_lines, False, f"failed during process execution: {exc}"
     finally:
-        if early_stopped and proc.poll() is None:
-            controller.send_signal(signal.SIGTERM)
-            try:
-                proc.wait(timeout=_DEFAULT_TERMINATE_WAIT_TIMEOUT)
-            except subprocess.TimeoutExpired:
-                controller.kill()
-                with contextlib.suppress(OSError, subprocess.SubprocessError):
-                    proc.wait(timeout=_DEFAULT_TERMINATE_WAIT_TIMEOUT)
+        if early_stopped:
+            # Stop the whole group even if the leader already exited: a descendant
+            # that inherited stdout would otherwise keep the read below blocked.
+            controller.terminate_gracefully(wait_timeout=_DEFAULT_TERMINATE_WAIT_TIMEOUT)
 
             if proc.stdout and not proc.stdout.closed:
                 with contextlib.suppress(OSError, ValueError):
