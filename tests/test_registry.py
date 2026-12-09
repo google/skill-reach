@@ -18,6 +18,8 @@ from __future__ import annotations
 
 import io
 import json
+import socket
+import threading
 import urllib.error
 from datetime import UTC, datetime, timedelta
 from email.message import Message
@@ -112,7 +114,7 @@ def test_client_list_skills_pagination() -> None:
         ],
     }
 
-    def mock_urlopen(req: object) -> MagicMock:
+    def mock_urlopen(req: object, timeout: float | None = None) -> MagicMock:
         url = getattr(req, "full_url", "")
         body = json.dumps(page2 if "token-page-2" in url else page1).encode("utf-8")
         resp = MagicMock()
@@ -150,7 +152,7 @@ def test_client_publisher_filter() -> None:
         ],
     }
 
-    def mock_urlopen(_req: object) -> MagicMock:
+    def mock_urlopen(_req: object, timeout: float | None = None) -> MagicMock:
         resp = MagicMock()
         resp.read.return_value = json.dumps(payload).encode("utf-8")
         resp.__enter__.return_value = resp
@@ -184,7 +186,7 @@ def test_client_error_mapping(
     """Verify HTTP status codes map to domain exceptions with actionable context."""
     client = RegistryClient(token="mock-token")  # noqa: S106
 
-    def mock_urlopen(_req: object) -> None:
+    def mock_urlopen(_req: object, timeout: float | None = None) -> None:
         fp = io.BytesIO(error_payload.encode("utf-8"))
         raise urllib.error.HTTPError(
             url="https://agentregistry.googleapis.com",
@@ -206,7 +208,7 @@ def test_client_rate_limit_retry() -> None:
     client = RegistryClient(token="mock-token", max_retries=2, backoff_factor=0.01)  # noqa: S106
     attempts = 0
 
-    def mock_urlopen(_req: object) -> MagicMock:
+    def mock_urlopen(_req: object, timeout: float | None = None) -> MagicMock:
         nonlocal attempts
         attempts += 1
         if attempts == 1:
@@ -498,6 +500,43 @@ def test_safe_resolve_subpath_invalid(
         )
 
 
+def test_client_request_times_out_on_unresponsive_endpoint() -> None:
+    """Verify a stalled Agent Registry endpoint raises RegistryError instead of hanging."""
+    outcome: list[BaseException | None] = []
+    with socket.create_server(("127.0.0.1", 0)) as server:
+        port = server.getsockname()[1]
+        client = RegistryClient(
+            token="mock-token",  # noqa: S106
+            base_url=f"http://127.0.0.1:{port}",
+            timeout_s=0.2,
+        )
+
+        def _call() -> None:
+            try:
+                client.get_skill("p", "global", "s1")
+            except BaseException as exc:  # noqa: BLE001
+                outcome.append(exc)
+            else:
+                outcome.append(None)
+
+        worker = threading.Thread(target=_call, daemon=True)
+        worker.start()
+        worker.join(timeout=10.0)
+        finished = not worker.is_alive()
+
+    assert finished, "RegistryClient request hung on an unresponsive endpoint"
+    assert len(outcome) == 1
+    assert isinstance(outcome[0], RegistryError)
+    assert "timed out" in str(outcome[0])
+
+
+@pytest.mark.parametrize("timeout_s", [0, 0.0, -1.0])
+def test_client_rejects_non_positive_timeout(timeout_s: float) -> None:
+    """Verify a timeout that would make the socket non-blocking or invalid is refused."""
+    with pytest.raises(ValueError, match="timeout_s must be greater than 0"):
+        RegistryClient(token="mock-token", timeout_s=timeout_s)  # noqa: S106
+
+
 def test_client_get_skill() -> None:
     """Verify get_skill fetches single skill resource."""
     client = RegistryClient(token="mock-token")  # noqa: S106
@@ -507,7 +546,7 @@ def test_client_get_skill() -> None:
         "description": "Specific skill",
     }
 
-    def mock_urlopen(_req: object) -> MagicMock:
+    def mock_urlopen(_req: object, timeout: float | None = None) -> MagicMock:
         resp = MagicMock()
         resp.read.return_value = json.dumps(payload).encode("utf-8")
         resp.__enter__.return_value = resp
@@ -533,7 +572,7 @@ def test_client_fetch_manifest() -> None:
         ]
     }
 
-    def mock_urlopen(_req: object) -> MagicMock:
+    def mock_urlopen(_req: object, timeout: float | None = None) -> MagicMock:
         resp = MagicMock()
         resp.read.return_value = json.dumps(payload).encode("utf-8")
         resp.__enter__.return_value = resp
