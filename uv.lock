@@ -136,14 +136,14 @@ wheels = [
 
 [[package]]
 name = "bm25s"
-version = "0.3.16"
+version = "0.3.17"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "numpy" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/95/de/f888ccc0787164b4cf60b318b2225dbc21519beaf099cf2cf7424ca6f616/bm25s-0.3.16.tar.gz", hash = "sha256:96301f99558c2318a889abfe1bc27cf53dc225f3860cdf03b0aaa5e72f8f4a2e", size = 81944, upload-time = "2026-10-28T18:49:06.05Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/79/17/f45d217ef2c4cfdf506f1539d1c34a4a3fca9168eae6853848c1c930bb37/bm25s-0.3.17.tar.gz", hash = "sha256:4e61928bb899c09afde9cf5861eb3f1e87129ed98859a6fad9c020554ebfa41c", size = 82727, upload-time = "2026-11-27T19:56:33.23Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/dc/5f/73f19cc86ecfd4533f0a82e55e689d5cbc4b5f845526a191316c17d38ee6/bm25s-0.3.16-py3-none-any.whl", hash = "sha256:65d973bd496de883ae525955379e3e7cf90a12c3d54ed175036315ae677512c9", size = 76043, upload-time = "2026-10-28T18:49:04.47Z" },
+    { url = "https://files.pythonhosted.org/packages/d4/ae/bc9ed5a748742f666dbe9e61d4bb0e2a6d85ee0e916220ed4f1857012eda/bm25s-0.3.17-py3-none-any.whl", hash = "sha256:ba1885e98bf6570f0f5b424661d0572171cfa8b36221d246996672e201d369af", size = 76467, upload-time = "2026-11-27T19:56:31.884Z" },
 ]
 
 [[package]]
