@@ -280,6 +280,15 @@ def _as_queries(
 
 def _as_query(row: dict[str, Any], mapping: FieldMap, number: int) -> Query:
     """Validate an individual row dictionary and construct a Query."""
+    # csv.DictReader files cells beyond the header under the key None; dropping them
+    # would silently shift the remaining columns (e.g. an unquoted comma in text).
+    if extra := row.get(None):
+        msg = (
+            f"has {len(extra)} more cell(s) than the header has columns "
+            f"(extra: {', '.join(repr(cell) for cell in extra)}); "
+            "quote cells that contain the delimiter"
+        )
+        raise ValueError(msg)
     return SourceRow.model_validate(
         {
             "id": _text(row.get(mapping.id, "")),
