@@ -347,9 +347,12 @@ def _extract_usage_prompt_tokens(usage_obj: object) -> int | None:
 
 def _parse_result_event(
     event: dict[str, Any],
-) -> tuple[str, float | None, int | None]:
-    """Extract subtype, cost, and duration from result event."""
+) -> tuple[str, float | None, int | None, str | None]:
+    """Extract subtype, cost, duration, and any API error message from result event."""
     subtype = str(event.get("subtype") or "unknown")
+    # API failures (bad model, auth, context overflow) arrive as subtype "success"
+    # with is_error set and the message in "result".
+    error = str(event.get("result") or subtype) if event.get("is_error") else None
     raw_cost = event.get("total_cost_usd")
     cost: float | None = None
     if raw_cost is not None:
@@ -364,7 +367,7 @@ def _parse_result_event(
             duration = int(raw_duration)
         except (ValueError, TypeError):
             duration = None
-    return subtype, cost, duration
+    return subtype, cost, duration, error
 
 
 def parse_stream(lines: Iterable[str], early_exit: bool = False) -> StreamSummary:
@@ -379,6 +382,7 @@ def parse_stream(lines: Iterable[str], early_exit: bool = False) -> StreamSummar
     prompt_tokens: int | None = None
     turn_tokens: dict[str, int] = {}
     subtype: str | None = None
+    result_error: str | None = None
     retries = 0
     assistant_events = 0
     # Claude Code emits one "assistant" event per content block, all sharing the API
@@ -409,7 +413,7 @@ def parse_stream(lines: Iterable[str], early_exit: bool = False) -> StreamSummar
                 if (toks := _extract_usage_prompt_tokens(usage)) is not None:
                     turn_tokens[msg_id] = max(turn_tokens.get(msg_id, 0), toks)
             case "result":
-                subtype, cost, duration = _parse_result_event(event)
+                subtype, cost, duration, result_error = _parse_result_event(event)
                 if (toks := _extract_usage_prompt_tokens(event.get("usage"))) is not None:
                     prompt_tokens = toks
 
@@ -422,6 +426,8 @@ def parse_stream(lines: Iterable[str], early_exit: bool = False) -> StreamSummar
     if early_exit:
         subtype = "early_exit"
         status = SessionStatus.SUCCESS
+    elif result_error is not None:
+        status = SessionStatus.ERROR
     elif subtype:
         status = SessionStatus.SUCCESS if subtype in EXPECTED_TERMINAL_SUBTYPES else subtype
 
@@ -438,6 +444,11 @@ def parse_stream(lines: Iterable[str], early_exit: bool = False) -> StreamSummar
         prompt_tokens=prompt_tokens,
         result_subtype=subtype,
         status=status,
+        error=(
+            f"runtime error: {result_error}"
+            if result_error is not None and not early_exit
+            else None
+        ),
         retries=retries,
     )
 
