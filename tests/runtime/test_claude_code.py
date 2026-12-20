@@ -27,7 +27,7 @@ import pytest
 from reach.catalog import build_catalogs, load_skills
 from reach.config import RuntimeSettings
 from reach.models import CatalogMode
-from reach.runtime import resolve_options
+from reach.runtime import SessionStatus, resolve_options
 from reach.runtime.claude_code import (
     DEFAULT_ENABLED_PLUGINS,
     DEFAULT_ISOLATION_ENV_VARS,
@@ -203,6 +203,31 @@ def test_max_turns_termination_is_not_an_error() -> None:
     assert summary.result_subtype == "error_max_turns"
     assert summary.saw_result is True
     assert summary.invoked_skill == "a"
+
+
+def test_an_errored_result_is_not_recorded_as_success(make_stream, tmp_path: Path) -> None:
+    """Verify an is_error result (subtype "success") fails the probe with the CLI's message."""
+    lines = make_stream(catalog=["a"], invoked=None)[:-1]
+    lines.append(
+        json.dumps(
+            {
+                "type": "result",
+                "subtype": "success",
+                "is_error": True,
+                "result": "There's an issue with the selected model (claude-nonexistent-9).",
+                "num_turns": 1,
+                "total_cost_usd": 0,
+            }
+        )
+    )
+
+    summary = parse_stream(lines)
+
+    assert summary.status == SessionStatus.ERROR
+    assert summary.error == (
+        "runtime error: There's an issue with the selected model (claude-nonexistent-9)."
+    )
+    assert ClaudeCodeRuntime().validate_outcome(summary, tmp_path) == summary.error
 
 
 def test_absent_result_event_is_detectable(make_stream) -> None:
