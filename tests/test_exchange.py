@@ -405,6 +405,21 @@ def test_a_csv_with_a_header_and_nothing_under_it_is_refused() -> None:
         import_query_set("text,expected_skill\n", Exchange.CSV, catalog_id="c")
 
 
+def test_a_csv_row_with_more_cells_than_columns_is_refused() -> None:
+    """Verify an unquoted delimiter in a CSV cell is refused instead of shifting columns."""
+    document = "text,expected_skill\nDeploy the app, then roll back,deploy\n"
+    with pytest.raises(ValueError, match=r"row 1: has 1 more cell\(s\) than the header"):
+        import_query_set(document, Exchange.CSV, catalog_id="c")
+
+
+def test_a_csv_cell_with_a_quoted_delimiter_imports_whole() -> None:
+    """Verify a quoted delimiter stays inside its cell."""
+    document = 'text,expected_skill\n"Deploy the app, then roll back",deploy\n'
+    query = import_query_set(document, Exchange.CSV, catalog_id="c").queries[0]
+    assert query.text == "Deploy the app, then roll back"
+    assert query.expected_skill == "deploy"
+
+
 def test_a_jsonl_line_that_is_not_an_object_is_refused() -> None:
     """Verify import rejects JSONL records that are not JSON objects."""
     with pytest.raises(ValueError, match="row 2"):
