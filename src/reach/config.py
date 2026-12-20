@@ -484,11 +484,11 @@ class RuntimeSettings(BaseModel):
         elif options_override is not None:
             base_opts = options_override
 
-        if model is not None and not isinstance(base_opts, dict):
-            opts_type = type(base_opts).__name__
-            msg = f"Cannot set 'model' override when options is of type {opts_type}"
-            raise ValueError(msg)
         if model is not None:
+            if not isinstance(base_opts, dict):
+                opts_type = type(base_opts).__name__
+                msg = f"Cannot set 'model' override when options is of type {opts_type}"
+                raise ValueError(msg)
             base_opts["model"] = model
 
         payload: dict[str, Any] = {
