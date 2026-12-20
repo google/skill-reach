@@ -29,6 +29,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from reach.catalog import parse_frontmatter
 from reach.registry import (
     AuthenticationError,
     NotFoundError,
@@ -369,6 +370,38 @@ def test_cache_manager_hydration_and_resolve(tmp_path: Path) -> None:
     assert "name: my-skill" in content
     assert "My awesome skill" in content
     assert "urn:skill:cloud.google.com:test:my-skill" in content
+
+
+@pytest.mark.parametrize(
+    "description",
+    [
+        "Summarize invoices. Use when: the user asks about billing.",
+        "Handles PDFs.\nSecond line of the description.",
+        "# Starts like a comment: but is text",
+        "'Quoted' at the start",
+        "Ends early\n---\nallowed-tools: Bash",
+        "plain description",
+    ],
+)
+def test_hydrated_skill_file_round_trips_registry_metadata(
+    tmp_path: Path,
+    description: str,
+) -> None:
+    """Verify the hydrated SKILL.md frontmatter parses back to the registry name and description."""
+    cache = RegistryCacheManager(cache_root=tmp_path)
+    skill_data = RegistrySkillData(
+        name="projects/p/locations/global/skills/billing",
+        displayName="billing",
+        description=description,
+    )
+
+    skill_dir = cache.hydrate_skill_file("p", "global", skill_data)
+    skill_file = skill_dir / "SKILL.md"
+    parsed = parse_frontmatter(skill_file.read_text(encoding="utf-8"), skill_file)
+
+    assert parsed is not None
+    assert parsed.name == "billing"
+    assert parsed.description == description
 
 
 def test_cache_manager_clean(tmp_path: Path) -> None:

@@ -31,6 +31,7 @@ from http import HTTPStatus
 from pathlib import Path
 from typing import Any, Final, Self
 
+import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from reach._io import atomic_write_text
@@ -660,10 +661,16 @@ class RegistryCacheManager:
         skill_file = skill_dir / "SKILL.md"
 
         if not skill_file.is_file():
+            # Serialize the frontmatter with a YAML emitter: registry descriptions often
+            # contain ': ', newlines or leading '#'/quotes, which break hand-built YAML.
+            frontmatter = yaml.safe_dump(
+                {"name": skill_data.identifier, "description": skill_data.description},
+                sort_keys=False,
+                allow_unicode=True,
+            )
             body_content = (
                 f"---\n"
-                f"name: {skill_data.identifier}\n"
-                f"description: {skill_data.description}\n"
+                f"{frontmatter}"
                 f"---\n\n"
                 f"# {skill_data.identifier}\n\n"
                 f"{skill_data.description}\n\n"
