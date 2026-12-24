@@ -153,13 +153,22 @@ def export_query_set(
 ) -> str:
     """Serialize a QuerySet into CSV or JSONL format using the given field mapping."""
     resolved_map = _resolve_field_map(mapping)
+    # Each output row is a dict. A repeated key would silently drop the
+    # first value before either serializer sees it.
+    columns = resolved_map.columns()
+    owners: dict[str, str] = {}
+    for field, column in zip(FIELDS, columns, strict=True):
+        if column in owners:
+            msg = f"Cannot export {owners[column]} and {field} to the same column {column!r}"
+            raise ValueError(msg)
+        owners[column] = field
     rows = [_as_row(query, resolved_map, fmt) for query in query_set.queries]
     if fmt is Exchange.JSONL:
         return "".join(json.dumps(row) + "\n" for row in rows)
     buffer = io.StringIO()
     writer = csv.DictWriter(
         buffer,
-        fieldnames=list(resolved_map.columns()),
+        fieldnames=list(columns),
         lineterminator="\n",
     )
     writer.writeheader()

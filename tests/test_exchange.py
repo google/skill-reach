@@ -37,6 +37,19 @@ def rows_of(exported: str) -> list[dict[str, str]]:
 
 
 @pytest.mark.parametrize("fmt", FORMATS)
+@pytest.mark.parametrize(
+    "mapping",
+    [FieldMap(text="notes"), {"text": "prompt", "expected_skill": "prompt"}],
+)
+def test_export_rejects_colliding_columns(
+    exchange_set: QuerySet, fmt: Exchange, mapping: FieldMap | dict[str, str]
+) -> None:
+    """A later field must not silently overwrite the query text in the row."""
+    with pytest.raises(ValueError, match=r"text.*(notes|expected_skill)"):
+        export_query_set(exchange_set, fmt, mapping=mapping)
+
+
+@pytest.mark.parametrize("fmt", FORMATS)
 def test_our_own_format_round_trips_without_losing_a_query(
     exchange_set: QuerySet,
     fmt: Exchange,
