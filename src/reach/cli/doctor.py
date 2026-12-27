@@ -32,6 +32,7 @@ from pydantic import ValidationError as PydanticValidationError
 from reach.catalog import load_skills, parse_frontmatter
 from reach.config import (
     BUNDLED_CONFIG_PATH,
+    GLOBAL_ONLY_SKILLS_DIRS,
     KNOWN_CLIENT_GLOBAL_SKILLS_DIRS,
     KNOWN_CLIENT_SKILLS_DIRS,
     RunConfig,
@@ -355,9 +356,8 @@ def _check_skills(
         )
 
     if global_scope:
-        global_dirs = ", ".join(
-            sorted({f"~/{d}" for dirs in KNOWN_CLIENT_GLOBAL_SKILLS_DIRS.values() for d in dirs}),
-        )
+        directories = (*KNOWN_CLIENT_GLOBAL_SKILLS_DIRS.values(), GLOBAL_ONLY_SKILLS_DIRS)
+        global_dirs = ", ".join(sorted({f"~/{d}" for dirs in directories for d in dirs}))
         return CheckResult(
             category=CheckCategory.SKILLS,
             name=check_name,

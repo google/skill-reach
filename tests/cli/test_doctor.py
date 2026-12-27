@@ -736,6 +736,8 @@ def test_check_skills_global_scope(
     assert res.name == "Global Skill Directories"
     assert res.status is expected_status
     assert expected_sub in res.detail
+    if not has_global_skill:
+        assert "~/.rovo/skills" in res.detail
 
 
 @pytest.mark.parametrize(

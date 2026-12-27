@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 import importlib
+import json
 import textwrap
 from inspect import signature
 from pathlib import Path
@@ -819,8 +820,26 @@ def test_resolve_discovery_candidates_global_scope(
         tmp_path / ".cursor" / "skills",
         tmp_path / ".copilot" / "skills",
         tmp_path / ".pi" / "agent" / "skills",
+        tmp_path / ".rovo" / "skills",
     ]
     assert candidates == expected
+
+
+def test_explicit_precedence_omits_global_fallbacks(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """An explicit list remains exhaustive even when it matches the workspace default."""
+    from reach.config import DEFAULT_DISCOVERY_PRECEDENCE, resolve_discovery_candidates
+
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    config = tmp_path / "custom.toml"
+    config.write_text(
+        f"[discovery]\nprecedence = {json.dumps(DEFAULT_DISCOVERY_PRECEDENCE)}\n",
+        encoding="utf-8",
+    )
+    candidates = resolve_discovery_candidates(tmp_path, config_path=config, global_scope=True)
+    assert tmp_path / ".rovo" / "skills" not in candidates
 
 
 def test_retrieval_settings_defaults_and_validation() -> None:
