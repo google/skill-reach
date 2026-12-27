@@ -276,7 +276,9 @@ def parse_goose_output(
     resolved_model = ""
     assistant_turns = 0
 
-    messages = payload.get("messages", [])
+    # A single JSONL message parses as a JSON object, so it never goes
+    # through _parse_jsonl_messages. This is common on early exit.
+    messages = payload.get("messages", [payload])
     if isinstance(messages, list):
         for msg in messages:
             if isinstance(msg, dict) and msg.get("role") == "assistant":

@@ -149,6 +149,20 @@ def test_parse_goose_output_extracts_load_skill() -> None:
     assert summary.error is None
 
 
+def test_single_goose_message_survives_early_exit(runtime: GooseRuntime) -> None:
+    """One JSONL event can be both valid JSON and the entire probe output."""
+    resident = ("pizza-calculator",)
+    message = goose_payload(invoked=resident[0])["messages"][-1]
+    line = json.dumps(message)
+    summary = runtime.parse_stream([line], resident, early_exit=True)
+
+    assert summary.early_exit
+    assert summary.invoked_skills == resident
+    assert summary.observed_tools == ("load_skill",)
+    assert parse_goose_output(message, resident).invoked_skills == resident
+    assert runtime.parse_stream(["{}", line], resident).invoked_skills == resident
+
+
 def test_parse_goose_output_preserves_repeated_invocations_sequence() -> None:
     """Verify Goose parser preserves full trajectory sequence without deduplication."""
     resident = ("cloud-deploy", "pizza-calculator")
