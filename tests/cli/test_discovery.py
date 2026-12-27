@@ -412,15 +412,17 @@ def test_resolve_corpus_discovers_fallback_client_skills_when_earlier_candidates
     assert roots == (tmp_path / client_subdir,)
 
 
+@pytest.mark.parametrize("client_dir", [".agents", ".rovo"])
 def test_resolve_corpus_discovers_global_skills_when_global_scope_set(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
+    client_dir: str,
 ) -> None:
-    """Verify resolve_corpus discovers ~/.agents/skills when global_scope=True."""
+    """Verify global discovery finds personal skills under the user's home directory."""
     from reach.runtime.keyword import KeywordRuntime
 
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    global_dir = tmp_path / ".agents" / "skills" / "global-skill"
+    global_dir = tmp_path / client_dir / "skills" / "global-skill"
     global_dir.mkdir(parents=True)
     (global_dir / "SKILL.md").write_text(
         "---\nname: global-skill\ndescription: A user global skill.\n---\nBody",
@@ -439,7 +441,7 @@ def test_resolve_corpus_discovers_global_skills_when_global_scope_set(
 
     assert len(skills) == 1
     assert skills[0].name == "global-skill"
-    assert roots == (tmp_path / ".agents" / "skills",)
+    assert roots == (tmp_path / client_dir / "skills",)
     assert found is not None
     assert found.roots[0].scope == "user"
 

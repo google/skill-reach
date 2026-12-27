@@ -463,6 +463,7 @@ For static linting, schema validation, collision detection, and user global disc
 - **GitHub Copilot / VS Code**: `.github/skills/` (project), `~/.copilot/skills/` (global)
 - **Pi Agent Harness** (`pi`): `.pi/skills/` (project), `~/.pi/agent/skills/` (global)
 - **OpenAI Codex**: `.agents/skills/` (project), `~/.agents/skills/` (global)
+- **[Atlassian Rovo CLI](https://community.atlassian.com/forums/discussion/3315222/introducing-rovo-cli-beta)**: `~/.rovo/skills/` (global only). Reach checks this directory last unless you set an explicit `discovery.precedence` list.
 
 ## Configuration
 

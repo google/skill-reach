@@ -326,6 +326,10 @@ KNOWN_CLIENT_GLOBAL_SKILLS_DIRS: dict[str, tuple[str, ...]] = {
 }
 
 
+# Personal skill locations with no corresponding workspace directory.
+GLOBAL_ONLY_SKILLS_DIRS: tuple[str, ...] = (".rovo/skills",)
+
+
 def _resolve_global_discovery_candidates(
     profiles: Mapping[str, AgentProfile],
     precedence: Sequence[str],
@@ -417,6 +421,9 @@ def resolve_discovery_candidates(
 
     if global_scope:
         _resolve_global_discovery_candidates(profiles, cfg.precedence, agent, add_candidate)
+        if "precedence" not in cfg.model_fields_set:
+            for directory in GLOBAL_ONLY_SKILLS_DIRS:
+                add_candidate(Path.home() / directory)
     else:
         resolved_workdir = resolve_path(workdir)
         _resolve_workspace_discovery_candidates(
