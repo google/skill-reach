@@ -222,7 +222,9 @@ def _read_rows(document: str, fmt: Exchange, where: str) -> list[dict[str, Any]]
 def _read_jsonl(document: str, where: str) -> list[dict[str, Any]]:
     """Parse JSON Lines formatted text into row dictionaries."""
     rows = []
-    for number, line in enumerate(document.removeprefix(BOM).splitlines(), start=1):
+    # str.splitlines() also splits on Unicode separators allowed inside JSON strings.
+    lines = io.StringIO(document.removeprefix(BOM), newline=None)
+    for number, line in enumerate(lines, start=1):
         if not line.strip():
             continue
         try:
