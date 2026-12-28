@@ -290,6 +290,17 @@ def test_an_import_carries_the_catalog_its_labels_are_valid_in() -> None:
     assert imported.catalog_id == "neighborhood:kms"
 
 
+@pytest.mark.parametrize("separator", ["\u0085", "\u2028", "\u2029"])
+def test_jsonl_preserves_unicode_separators_inside_queries(separator: str) -> None:
+    """Only physical line endings delimit records in an external JSONL file."""
+    text = f"Translate{separator}你好"
+    first = json.dumps({"text": text, "expected_skill": "translate"}, ensure_ascii=False)
+    second = json.dumps({"text": "Summarize", "expected_skill": "summarize"})
+    document = f"{BOM}{first}\r\n{second}\n"
+    imported = import_query_set(document, Exchange.JSONL, catalog_id="c")
+    assert [query.text for query in imported.queries] == [text, "Summarize"]
+
+
 def test_blank_lines_in_a_jsonl_document_are_skipped() -> None:
     """Verify blank lines in JSONL documents are ignored during import."""
     line = json.dumps({"text": "rotate our keys", "expected_skill": "kms"})
